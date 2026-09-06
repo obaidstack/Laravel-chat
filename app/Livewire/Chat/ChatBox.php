@@ -1,0 +1,83 @@
+<?php
+
+namespace App\Livewire\Chat;
+
+use App\Models\Message;
+use Livewire\Component;
+
+class ChatBox extends Component
+{
+    public $selectedConversation;
+    public string $body = '';
+    public $loadedMessages;
+    public bool $hasMoreMessages = false;
+    public ?string $olderMessagesCursor = null;
+
+    public function loadMessages()
+    {
+        $this->olderMessagesCursor = null;
+        $messages = Message::where('conversation_id', $this->selectedConversation->id)
+            ->orderByDesc('id')
+            ->cursorPaginate(10, ['id', 'sender_id', 'body', 'read_at', 'created_at'], 'older_messages', $this->olderMessagesCursor);
+
+        $this->loadedMessages = $messages->getCollection()->reverse()->values();
+        $this->setOlderMessagesCursor($messages);
+    }
+
+    public function loadOlderMessages()
+    {
+        if (!$this->hasMoreMessages || $this->loadedMessages->isEmpty()) {
+            return;
+        }
+
+        $olderMessages = Message::where('conversation_id', $this->selectedConversation->id)
+            ->orderByDesc('id')
+            ->cursorPaginate(10, ['id', 'sender_id', 'body', 'read_at', 'created_at'], 'older_messages', $this->olderMessagesCursor);
+
+        $this->loadedMessages = $olderMessages->getCollection()
+            ->reverse()
+            ->values()
+            ->concat($this->loadedMessages)
+            ->values();
+
+        $this->setOlderMessagesCursor($olderMessages);
+    }
+
+    private function setOlderMessagesCursor($messages): void
+    {
+        $this->hasMoreMessages = $messages->hasMorePages();
+        $this->olderMessagesCursor = $messages->nextCursor()?->encode();
+    }
+
+    public function mount() {
+        $this->loadMessages();
+    }
+    public function send() {
+        $this->validate([
+            'body' => 'required|string|max:1700',
+        ]);
+
+        $createMessage = Message::create([
+            'sender_id' => auth()->id(),
+            'receiver_id' => $this->selectedConversation->getReceiver()->id,
+            'conversation_id' => $this->selectedConversation->id,
+            'body' => $this->body,
+        ]);
+
+        $this->reset('body');
+
+        // Re-load messages after sending a new one
+        $this->loadedMessages->push($createMessage);
+        $this->dispatch('message-sent');
+
+        $this->selectedConversation->updated_at = now();
+        $this->selectedConversation->save();
+
+        $this->dispatch('refresh')->to('chat.chat-list');
+
+    }
+    public function render()
+    {
+        return view('livewire.chat.chat-box');
+    }
+}
