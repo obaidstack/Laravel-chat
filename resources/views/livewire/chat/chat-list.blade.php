@@ -43,7 +43,12 @@ class="flex flex-col transition-all h-full overflow-hidden">
     </header>
     <main id="scrollable-list" 
     x-ref="chatList"     
-    class="overflow-y-scroll overflow-hidden grow h-full relative" style="contain:content">
+    class="overflow-y-scroll overflow-hidden grow h-full relative" style="contain:content"
+    x-init="window.Echo.private('App.Models.User.{{ $userId }}')
+    .listen('.message.sent', () => {
+        $wire.$refresh();
+    });"
+    >
         {{-- chatlist --}}
          <ul class="p-2 grid w-full spacey-y-2">
             @if($conversations)

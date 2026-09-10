@@ -2,6 +2,7 @@
 
 namespace App\Livewire\Chat;
 
+use App\Events\MessageSent;
 use App\Models\Message;
 use Livewire\Component;
 
@@ -52,7 +53,8 @@ class ChatBox extends Component
     public function mount() {
         $this->loadMessages();
     }
-    public function send() {
+    public function send()
+    {
         $this->validate([
             'body' => 'required|string|max:1700',
         ]);
@@ -65,8 +67,8 @@ class ChatBox extends Component
         ]);
 
         $this->reset('body');
+        broadcast(new MessageSent($createMessage));
 
-        // Re-load messages after sending a new one
         $this->loadedMessages->push($createMessage);
         $this->dispatch('message-sent');
 
@@ -76,6 +78,27 @@ class ChatBox extends Component
         $this->dispatch('refresh')->to('chat.chat-list');
 
     }
+
+    public function receiveMessage(array $message): void
+    {
+        if ((int) ($message['conversation_id'] ?? 0) !== (int) $this->selectedConversation->id) {
+            return;
+        }
+
+        if ((int) ($message['sender_id'] ?? 0) === (int) auth()->id()) {
+            return;
+        }
+
+        $receivedMessage = Message::find($message['id'] ?? null);
+
+        if (! $receivedMessage || $this->loadedMessages->contains('id', $receivedMessage->id)) {
+            return;
+        }
+
+        $this->loadedMessages->push($receivedMessage);
+        $this->dispatch('message-sent');
+    }
+
     public function render()
     {
         return view('livewire.chat.chat-box');

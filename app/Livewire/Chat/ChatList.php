@@ -14,7 +14,8 @@ class ChatList extends Component
     public function render()
     {
         $user = auth()->user();
-        return view('livewire.chat.chat-list', [
+        return view('livewire.chat.chat-list', 
+        [
             'conversations' => $user->conversations()
                 ->withCount([
                     'messages as unread_messages_count' => fn ($query) => $query
@@ -23,6 +24,7 @@ class ChatList extends Component
                 ])
                 ->latest('updated_at')
                 ->get(),
+            'userId' => $user->id,
         ]);
     }
 }
