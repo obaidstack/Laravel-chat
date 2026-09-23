@@ -21,9 +21,15 @@
         {{-- Body --}}
         <main
             x-data="{ loadingOlder: false }"
-            x-init="window.Echo.private('conversation.{{ $selectedConversation->id }}')
-                .listen('.message.sent', event => $wire.receiveMessage(event.message));
-                $nextTick(() => $el.scrollTop = $el.scrollHeight)"
+            x-init="
+                window.Echo.private('conversation.{{ $selectedConversation->id }}')
+                    .listen('.message.sent', event => $wire.receiveMessage(event.message));
+
+                window.Echo.private('App.Models.User.{{ auth()->id() }}')
+                    .listen('.message.acknowledged', event => $wire.acknowledgeMessage(event.message));
+
+                $nextTick(() => $el.scrollTop = $el.scrollHeight)
+            "
             @scroll.passive="if ($el.scrollTop <= 120 && !loadingOlder && {{ $hasMoreMessages ? 'true' : 'false' }}) {
                 loadingOlder = true;
                 const previousHeight = $el.scrollHeight;

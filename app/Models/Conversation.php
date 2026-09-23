@@ -33,4 +33,21 @@ class Conversation extends Model
         }
         return false;
     }
+
+    public function scopeWhereNotDeleted($query) {
+        $userId = auth()->id();
+        return $query->where(function ($query) use($userId) {
+            
+            //messages not deleted
+            $query->whereHas('messages', function($query) use($userId) {
+                $query->where('sender_id', $userId)
+                    ->whereNull('sender_deleted_at');
+            })
+            ->orWhereHas('messages', function ($query) use($userId) {
+                $query->where('receiver_id', $userId)
+                    ->whereNull('receiver_deleted_at');
+            });
+        })
+        ->orWhereDoesntHave('messages');
+    }
 }

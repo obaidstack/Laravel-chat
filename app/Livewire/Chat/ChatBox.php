@@ -99,6 +99,31 @@ class ChatBox extends Component
         $this->dispatch('message-sent');
     }
 
+    public function acknowledgeMessage(array $message): void
+    {
+        if ((int) ($message['conversation_id'] ?? 0) !== (int) $this->selectedConversation->id) {
+            return;
+        }
+
+        if ((int) ($message['sender_id'] ?? 0) !== (int) auth()->id()) {
+            return;
+        }
+
+        $messageId = $message['id'] ?? null;
+
+        if (! $messageId) {
+            return;
+        }
+
+        $localMessage = $this->loadedMessages->firstWhere('id', $messageId);
+
+        if ($localMessage) {
+            $localMessage->read_at = now();
+        }
+
+        Message::whereKey($messageId)->update(['read_at' => now()]);
+    }
+
     public function render()
     {
         return view('livewire.chat.chat-box');

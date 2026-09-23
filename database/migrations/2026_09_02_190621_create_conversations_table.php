@@ -18,6 +18,8 @@ return new class extends Migration
 
             $table->unsignedBigInteger('receiver_id');// or uuid
             $table->foreign('receiver_id')->references('id')->on('users');
+
+            $table->softDeletes();
             $table->timestamps();
         });
     }
