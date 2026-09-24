@@ -4,12 +4,17 @@ namespace App\Livewire\Chat;
 
 use App\Events\MessageSent;
 use App\Models\Message;
+use Carbon\Carbon;
 use Livewire\Component;
+use Livewire\WithFileUploads;
 
 class ChatBox extends Component
 {
+    use WithFileUploads;
+
     public $selectedConversation;
     public string $body = '';
+    public $att_file;
     public $loadedMessages;
     public bool $hasMoreMessages = false;
     public ?string $olderMessagesCursor = null;
@@ -19,7 +24,7 @@ class ChatBox extends Component
         $this->olderMessagesCursor = null;
         $messages = Message::where('conversation_id', $this->selectedConversation->id)
             ->orderByDesc('id')
-            ->cursorPaginate(10, ['id', 'sender_id', 'body', 'read_at', 'created_at'], 'older_messages', $this->olderMessagesCursor);
+            ->cursorPaginate(10, ['id', 'sender_id', 'body', 'attachment', 'read_at', 'created_at'], 'older_messages', $this->olderMessagesCursor);
 
         $this->loadedMessages = $messages->getCollection()->reverse()->values();
         $this->setOlderMessagesCursor($messages);
@@ -33,7 +38,7 @@ class ChatBox extends Component
 
         $olderMessages = Message::where('conversation_id', $this->selectedConversation->id)
             ->orderByDesc('id')
-            ->cursorPaginate(10, ['id', 'sender_id', 'body', 'read_at', 'created_at'], 'older_messages', $this->olderMessagesCursor);
+            ->cursorPaginate(10, ['id', 'sender_id', 'body', 'attachment', 'read_at', 'created_at'], 'older_messages', $this->olderMessagesCursor);
 
         $this->loadedMessages = $olderMessages->getCollection()
             ->reverse()
@@ -56,17 +61,24 @@ class ChatBox extends Component
     public function send()
     {
         $this->validate([
-            'body' => 'required|string|max:1700',
+            // 'body' => 'required|string|max:1700',
+            'body' => 'required_without:att_file|string|max:1700',
+            'att_file' => 'required_without:body',
         ]);
-
+        $filename_full = $this->att_file?->getClientOriginalName();
+        $nameOnly     = pathinfo($filename_full, PATHINFO_FILENAME);
+        $extension    = $this->att_file?->getClientOriginalExtension();
+        $saveName = Carbon::now()->unix() . '-' . $nameOnly . '.' . $extension;
+        $path = $this->att_file?->storeAs('attachments', $saveName, 'public');
         $createMessage = Message::create([
             'sender_id' => auth()->id(),
             'receiver_id' => $this->selectedConversation->getReceiver()->id,
             'conversation_id' => $this->selectedConversation->id,
             'body' => $this->body,
+            'attachment' => $path
         ]);
 
-        $this->reset('body');
+        $this->reset('body', 'att_file');
         broadcast(new MessageSent($createMessage));
 
         $this->loadedMessages->push($createMessage);

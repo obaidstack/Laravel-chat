@@ -14,6 +14,7 @@ class Message extends Model
         'read_at',
         'receiver_deleted_at',
         'sender_deleted_at',
+        'attachment',
     ];
      protected $dates=['read_at','receiver_deleted_at','sender_deleted_at'];
 
